@@ -1,10 +1,10 @@
 #include "shortcuts_file.hpp"
 
-static void convertImageFormats(const string& path)
+static void convertImageFormats(const filesystem::path& path)
 {
     for (const filesystem::directory_entry& entry : filesystem::directory_iterator(path))
     {
-        string outPath = path + "/" + entry.path().stem().string() + ".png";
+        filesystem::path outPath = path / (entry.path().stem().string() + ".png");
 
         if (entry.path().extension() != ".png" && !filesystem::exists(outPath))
         {
@@ -24,11 +24,18 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    string configPath = argv[1];
+    filesystem::path configPath = argv[1];
 
-    while (configPath.ends_with("/"))
+    if (!filesystem::exists(configPath))
     {
-        configPath = configPath.substr(0, configPath.size() - 1);
+        cerr << "config directory '" << configPath.string() << "' not found" << endl;
+        return 1;
+    }
+
+    if (!filesystem::exists(configPath / definitionsPath))
+    {
+        cerr << "config file '" << (configPath / definitionsPath).string() << "' not found" << endl;
+        return 1;
     }
 
     if (!getenv("HOME"))
@@ -45,19 +52,31 @@ int main(int argc, char** argv)
 
     if (!getenv("STEAM_INSTALL_PATH"))
     {
-        cerr << "environment variable 'STEAM_INSTALL_PATH' is not defined, Steam install path will be assumed to be " << getenv("HOME") << "/.local/share/Steam" << endl;
+        cerr << "environment variable 'STEAM_INSTALL_PATH' is not defined, Steam install path will be assumed to be '" << steamInstallPath().string() << "'" << endl;
     }
 
-    if (argc == 3)
+    if (!filesystem::exists(steamInstallPath()))
     {
-        convertImageFormats(configPath + "/" + heroPath);
-        convertImageFormats(configPath + "/" + gridPath);
-        convertImageFormats(configPath + "/" + logoPath);
-        convertImageFormats(configPath + "/" + iconPath);
-        convertImageFormats(configPath + "/" + widePath);
+        cerr << "Steam install directory '" << steamInstallPath().string() << "' not found" << endl;
+        return 1;
     }
 
-    YAML::Node root = YAML::LoadFile(configPath + "/" + definitionsPath);
+    if (!filesystem::exists(steamConfigPath()))
+    {
+        cerr << "Steam user config directory '" << steamConfigPath().string() << "' not found" << endl;
+        return 1;
+    }
+
+    YAML::Node root;
+
+    try
+    {
+        root = YAML::LoadFile(configPath / definitionsPath);
+    }
+    catch (const exception& e)
+    {
+        cerr << "failed to parse config file '" << (configPath / definitionsPath).string() << "': " << e.what() << endl;
+    }
 
     vector<Game> games;
 
@@ -68,11 +87,11 @@ int main(int argc, char** argv)
 
     ShortcutsFile file;
 
-    if (filesystem::exists(steamConfigPath() + "/shortcuts.vdf"))
+    if (filesystem::exists(steamConfigPath() / "shortcuts.vdf"))
     {
         size_t index = 0;
 
-        file = ShortcutsFile::fromVdf(getFile(steamConfigPath() + "/shortcuts.vdf"), &index);
+        file = ShortcutsFile::fromVdf(getFile(steamConfigPath() / "shortcuts.vdf"), &index);
     }
 
     int nextIndex = -1;
@@ -128,9 +147,23 @@ int main(int argc, char** argv)
         gameIdToAppId[game.id] = shortcut.appid;
     }
 
+    if (argc == 3)
+    {
+        convertImageFormats(configPath / heroPath);
+        convertImageFormats(configPath / gridPath);
+        convertImageFormats(configPath / logoPath);
+        convertImageFormats(configPath / iconPath);
+        convertImageFormats(configPath / widePath);
+    }
+
+    if (!filesystem::exists(steamGridPath()))
+    {
+        filesystem::create_directory(steamGridPath());
+    }
+
     for (const auto& [ gameId, appId ] : gameIdToAppId)
     {
-        if (string path = heroInputPath(configPath, gameId); filesystem::exists(path))
+        if (filesystem::path path = heroInputPath(configPath, gameId); filesystem::exists(path))
         {
             filesystem::copy(path, heroOutputPath(appId), filesystem::copy_options::overwrite_existing);
         }
@@ -139,7 +172,7 @@ int main(int argc, char** argv)
             cerr << "hero for '" << gameId << "' is missing" << endl;
         }
 
-        if (string path = gridInputPath(configPath, gameId); filesystem::exists(path))
+        if (filesystem::path path = gridInputPath(configPath, gameId); filesystem::exists(path))
         {
             filesystem::copy(path, gridOutputPath(appId), filesystem::copy_options::overwrite_existing);
         }
@@ -148,7 +181,7 @@ int main(int argc, char** argv)
             cerr << "grid for '" << gameId << "' is missing" << endl;
         }
 
-        if (string path = wideInputPath(configPath, gameId); filesystem::exists(path))
+        if (filesystem::path path = wideInputPath(configPath, gameId); filesystem::exists(path))
         {
             filesystem::copy(path, wideOutputPath(appId), filesystem::copy_options::overwrite_existing);
         }
@@ -157,7 +190,7 @@ int main(int argc, char** argv)
             cerr << "wide for '" << gameId << "' is missing" << endl;
         }
 
-        if (string path = logoInputPath(configPath, gameId); filesystem::exists(path))
+        if (filesystem::path path = logoInputPath(configPath, gameId); filesystem::exists(path))
         {
             filesystem::copy(path, logoOutputPath(appId), filesystem::copy_options::overwrite_existing);
         }
@@ -167,7 +200,7 @@ int main(int argc, char** argv)
         }
     }
 
-    setFile(steamConfigPath() + "/shortcuts.vdf", file.toVdf());
+    setFile(steamConfigPath() / "shortcuts.vdf", file.toVdf());
 
     return 0;
 }

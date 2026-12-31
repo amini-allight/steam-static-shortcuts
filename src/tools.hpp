@@ -2,30 +2,30 @@
 
 #include "constants.hpp"
 
-static string getFile(const string& path)
+static string getFile(const filesystem::path& path)
 {
     ifstream file(path);
 
     if (!file.good())
     {
-        throw runtime_error("file '" + path + "' not found");
+        throw runtime_error("file '" + path.string() + "' not found");
     }
 
     return string(istreambuf_iterator<char>(file), istreambuf_iterator<char>());
 }
 
-static void setFile(const string& path, const string& data)
+static void setFile(const filesystem::path& path, const string& data)
 {
     ofstream file(path);
 
     file << data;
 }
 
-static string steamConfigPath()
+static filesystem::path steamInstallPath()
 {
     const char* steamInstallPathOverride = getenv("STEAM_INSTALL_PATH");
 
-    string steamInstallPath;
+    filesystem::path steamInstallPath;
 
     if (steamInstallPathOverride)
     {
@@ -33,55 +33,65 @@ static string steamConfigPath()
     }
     else
     {
-        steamInstallPath = string(getenv("HOME")) + "/.local/share/Steam";
+        steamInstallPath = filesystem::path(getenv("HOME")) / ".local/share/Steam";
     }
 
-    return steamInstallPath + "/userdata/" + string(getenv("STEAM_USER_ID")) + "/config";
+    return steamInstallPath;
 }
 
-static string iconInputPath(const string& configPath, const string& id)
+static filesystem::path steamConfigPath()
 {
-    return filesystem::absolute(configPath).string() + "/" + iconPath + "/" + id + ".png";
+    return steamInstallPath() / "userdata" / string(getenv("STEAM_USER_ID")) / "config";
 }
 
-static string heroInputPath(const string& configPath, const string& id)
+static filesystem::path steamGridPath()
 {
-    return filesystem::absolute(configPath).string() + "/" + heroPath + "/" + id + ".png";
+    return steamConfigPath() / "grid";
 }
 
-static string gridInputPath(const string& configPath, const string& id)
+static filesystem::path iconInputPath(const filesystem::path& configPath, const string& id)
 {
-    return filesystem::absolute(configPath).string() + "/" + gridPath + "/" + id + ".png";
+    return filesystem::absolute(configPath) / iconPath / (id + ".png");
 }
 
-static string wideInputPath(const string& configPath, const string& id)
+static filesystem::path heroInputPath(const filesystem::path& configPath, const string& id)
 {
-    return filesystem::absolute(configPath).string() + "/" + widePath + "/" + id + ".png";
+    return filesystem::absolute(configPath) / heroPath / (id + ".png");
 }
 
-static string logoInputPath(const string& configPath, const string& id)
+static filesystem::path gridInputPath(const filesystem::path& configPath, const string& id)
 {
-    return filesystem::absolute(configPath).string() + "/" + logoPath + "/" + id + ".png";
+    return filesystem::absolute(configPath) / gridPath / (id + ".png");
 }
 
-static string heroOutputPath(unsigned appId)
+static filesystem::path wideInputPath(const filesystem::path& configPath, const string& id)
 {
-    return steamConfigPath() + "/grid/" + to_string(appId) + "_hero.png";
+    return filesystem::absolute(configPath) / widePath / (id + ".png");
 }
 
-static string logoOutputPath(unsigned appId)
+static filesystem::path logoInputPath(const filesystem::path& configPath, const string& id)
 {
-    return steamConfigPath() + "/grid/" + to_string(appId) + "_logo.png";
+    return filesystem::absolute(configPath) / logoPath / (id + ".png");
 }
 
-static string gridOutputPath(unsigned appId)
+static filesystem::path heroOutputPath(unsigned appId)
 {
-    return steamConfigPath() + "/grid/" + to_string(appId) + "p.png";
+    return steamGridPath() / (to_string(appId) + "_hero.png");
 }
 
-static string wideOutputPath(unsigned appId)
+static filesystem::path logoOutputPath(unsigned appId)
 {
-    return steamConfigPath() + "/grid/" + to_string(appId) + ".png";
+    return steamGridPath() / (to_string(appId) + "_logo.png");
+}
+
+static filesystem::path gridOutputPath(unsigned appId)
+{
+    return steamGridPath() / (to_string(appId) + "p.png");
+}
+
+static filesystem::path wideOutputPath(unsigned appId)
+{
+    return steamGridPath() / (to_string(appId) + ".png");
 }
 
 template<typename... Args>

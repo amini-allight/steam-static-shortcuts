@@ -33,13 +33,13 @@ struct Shortcut
 
     }
 
-    Shortcut(const Game& game, const string& configPath, const set<unsigned>& appIds)
+    Shortcut(const Game& game, const filesystem::path& configPath, const set<unsigned>& appIds)
     {
         appid = randomAppId(appIds);
 
         AppName = game.name;
 
-        string path = iconInputPath(configPath, game.id);
+        filesystem::path path = iconInputPath(configPath, game.id);
 
         if (!filesystem::exists(path))
         {
@@ -69,7 +69,7 @@ struct Shortcut
         }
     }
 
-    void update(const Game& game, const string& configPath, const set<unsigned>& appIds)
+    void update(const Game& game, const filesystem::path& configPath, const set<unsigned>& appIds)
     {
         Shortcut other(game, configPath, appIds);
 
